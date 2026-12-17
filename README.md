@@ -46,6 +46,29 @@ When you are done:
 **Do not run `./run.sh down`** unless you want to start over: it deletes the container and its
 enrollment, and the next `up` creates a new JumpCloud device.
 
+## Moving to another host
+
+The JumpCloud enrollment and the imported profile live in the container, not in the image built
+by `./run.sh build`. To move them, snapshot the container and copy the image; there is no need to
+enroll again or re-import the profile.
+
+```bash
+# On the old host (container may be stopped)
+docker commit aws-vpn aws-vpn:enrolled-$(date +%Y%m%d)
+
+# On the new host, in this repo: copy the image over SSH and start from it, without a connect key
+ssh oldhost 'docker save aws-vpn:enrolled-YYYYMMDD | gzip -1' | gunzip | docker load
+docker tag aws-vpn:enrolled-YYYYMMDD aws-vpn:enrolled
+IMAGE=aws-vpn:enrolled JC_CONNECT_KEY= ./run.sh up
+./run.sh login work
+```
+
+Prefer a fresh `docker commit` over an older `aws-vpn:enrolled` image: the container may have
+changed since that image was saved.
+
+Both copies are the **same JumpCloud device**: run only one at a time. Once the move is done,
+`./run.sh down` on the old host so the old copy is not started by mistake.
+
 ## Using the VPN from the host
 
 Traffic goes through the SOCKS5 proxy at `127.0.0.1:1080` (loopback only). Use `socks5h` so
